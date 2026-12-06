@@ -1,0 +1,50 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "unpack data",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile", "-Command",
+                "if (-not (Test-Path data/NASA_access_log_Jul95)) { $in = [IO.File]::OpenRead('data/NASA_access_log_Jul95.gz'); $gz = New-Object IO.Compression.GZipStream($in, [IO.Compression.CompressionMode]::Decompress); $out = [IO.File]::Create('data/NASA_access_log_Jul95'); $gz.CopyTo($out); $out.Close(); $gz.Close() }"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "build stat",
+            "type": "process",
+            "command": "C:/msys64/mingw64/bin/gcc.exe",
+            "args": ["-O2", "-Wall", "stat.c", "-o", "stat.exe"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "build",
+            "type": "process",
+            "command": "C:/msys64/mingw64/bin/gcc.exe",
+            "args": ["-O2", "-Wall", "markov.c", "-o", "markov.exe", "-lm"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$gcc",
+            "group": { "kind": "build", "isDefault": true }
+        },
+        {
+            "label": "statistics",
+            "type": "process",
+            "command": "${workspaceFolder}/stat.exe",
+            "options": { "cwd": "${workspaceFolder}" },
+            "dependsOn": ["unpack data", "build stat"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "run",
+            "type": "process",
+            "command": "${workspaceFolder}/markov.exe",
+            "options": { "cwd": "${workspaceFolder}" },
+            "dependsOn": ["build"],
+            "problemMatcher": []
+        }
+    ]
+}

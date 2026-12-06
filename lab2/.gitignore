@@ -1,0 +1,4 @@
+*.exe
+*.o
+out/
+data/NASA_access_log_Jul95
