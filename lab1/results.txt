@@ -1,0 +1,61 @@
+records: 494021
+protocols: 3, services: 66, flags: 11, classes: 23
+
+N   class               records test rec
+1   smurf                280790   244825
+2   neptune              107201   120211
+3   normal                97278   348679
+4   back                   2203    51856
+5   satan                  1589    92125
+6   ipsweep                1247   485162
+7   portsweep              1040   344565
+8   warezclient            1020   142371
+9   teardrop                979   370233
+10  pod                     264   142416
+training set: 494011 records, test set: 10 records
+
+sigma = 0.05
+
+training examples, 1 thread
+N   record   class              recognized            error   time, ms
+1   279546   smurf              smurf                0.0000      23.00
+2   395078   neptune            neptune              0.0000      19.00
+3   1696     normal             normal               0.0000      22.00
+4   51756    back               back                 0.3181      22.00
+5   92037    satan              satan                0.0000      20.00
+6   143170   ipsweep            ipsweep              0.0000      18.00
+7   144776   portsweep          portsweep            0.0000      15.00
+8   144400   warezclient        warezclient          0.0011      14.00
+9   370126   teardrop           teardrop             0.0000      17.00
+10  143280   pod                pod                  0.0000      15.00
+recognized 10 of 10, average error 0.0319, average time 18.50 ms
+
+test examples, 1 thread
+N   record   class              recognized            error   time, ms
+1   244825   smurf              smurf                0.0000      43.00
+2   120211   neptune            neptune              0.0000      23.00
+3   348679   normal             normal               0.0000      16.00
+4   51856    back               back                 0.2051      18.00
+5   92125    satan              satan                0.0000      16.00
+6   485162   ipsweep            nmap                 1.0000      18.00
+7   344565   portsweep          portsweep            0.0000      15.00
+8   142371   warezclient        warezclient          0.0070      20.00
+9   370233   teardrop           teardrop             0.0000      15.00
+10  142416   pod                pod                  0.1997      14.00
+recognized 9 of 10, average error 0.1412, average time 19.80 ms
+
+test examples, 20 threads
+N   record   class              recognized            error   time, ms
+1   244825   smurf              smurf                0.0000      14.00
+2   120211   neptune            neptune              0.0000       5.00
+3   348679   normal             normal               0.0000       5.00
+4   51856    back               back                 0.2051       6.00
+5   92125    satan              satan                0.0000       6.00
+6   485162   ipsweep            nmap                 1.0000       5.00
+7   344565   portsweep          portsweep            0.0000       5.00
+8   142371   warezclient        warezclient          0.0070       6.00
+9   370233   teardrop           teardrop             0.0000       5.00
+10  142416   pod                pod                  0.1997       6.00
+recognized 9 of 10, average error 0.1412, average time 6.30 ms
+
+speedup with 20 threads: 3.14
