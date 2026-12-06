@@ -42,6 +42,7 @@ Charts are written to `out/` as SVG:
 
 | File | Chart |
 |------|-------|
+| `statistics.svg` | K(t) of the template days |
 | `template.svg` | K(t) of the template days (grey), band (green), M(t) (red) |
 | `levels.svg` | probabilities P_i(t), the darker the larger |
 | `distribution.svg` | distribution P_i(t1) at 12:00 |

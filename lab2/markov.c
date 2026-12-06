@@ -257,16 +257,17 @@ void draw_template(FILE *f)
     chart_line(f, m, "red", 1.5);
 }
 
-/* K(t) of the training days (grey) and the template */
-void plot_template(const char *fname)
+/* K(t) of the training days (grey), with the template if templ != 0 */
+void plot_template(const char *fname, int templ)
 {
     double ymax = ceil(Kmax / nice_step(Kmax)) * nice_step(Kmax);
     FILE *f = chart_open(fname, ymax, nice_step(Kmax));
     int r;
 
     for (r = 0; r < R; r++)
-        chart_line(f, K[train_days[r]], "grey", 0.7);
-    draw_template(f);
+        chart_line(f, K[train_days[r]], templ ? "grey" : "black", 0.7);
+    if (templ)
+        draw_template(f);
     chart_close(f);
 }
 
@@ -405,7 +406,8 @@ int main(int argc, char **argv)
             printf("P%d(t1) = %.2f\n", i, P[t1][i]);
 
     make_dir("out");
-    plot_template("out/template.svg");
+    plot_template("out/statistics.svg", 0);
+    plot_template("out/template.svg", 1);
     plot_levels("out/levels.svg");
     plot_distribution("out/distribution.svg", t1);
     for (k = 0; k < NTEST; k++) {
