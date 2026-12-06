@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <omp.h>
 
 #define NF 41          /* number of features */
 #define MAXREC 500000  /* max number of records */
@@ -167,12 +168,42 @@ int pnn(const double *in, double *sum)
     return best;
 }
 
+/*
+ * Feed the given records to the PNN and print a table:
+ * recognized class, error e = 1 - y_true / sum_c y_c and time per example.
+ */
+void research(const char *title, const int *idx)
+{
+    double sum[MAXSYM], t, e, total, avg_e = 0, avg_t = 0;
+    int k, c, r, ok = 0;
+
+    printf("\n%s\n", title);
+    printf("%-3s %-8s %-18s %-18s %8s %10s\n",
+           "N", "record", "class", "recognized", "error", "time, ms");
+    for (k = 0; k < NTOP; k++) {
+        t = omp_get_wtime();
+        r = pnn(x + (size_t)idx[k] * NF, sum);
+        t = (omp_get_wtime() - t) * 1000;
+        total = 0;
+        for (c = 0; c < label.n; c++)
+            total += sum[c];
+        e = total > 0 ? 1 - sum[cls[idx[k]]] / total : 1;
+        if (r == cls[idx[k]])
+            ok++;
+        avg_e += e / NTOP;
+        avg_t += t / NTOP;
+        printf("%-3d %-8d %-18s %-18s %8.4f %10.2f\n", k + 1, idx[k],
+               label.name[cls[idx[k]]], label.name[r], e, t);
+    }
+    printf("recognized %d of %d, average error %.4f, average time %.2f ms\n",
+           ok, NTOP, avg_e, avg_t);
+}
+
 int main(int argc, char **argv)
 {
     const char *fname = "data/kddcup.data_10_percent";
-
-    double sum[MAXSYM];
-    int k, r;
+    int train_idx[NTOP];
+    int k;
 
     if (argc > 1)
         fname = argv[1];
@@ -185,10 +216,10 @@ int main(int argc, char **argv)
     normalize();
     srand(1);
     split();
+    for (k = 0; k < NTOP; k++)
+        train_idx[k] = rnd_record(top[k]);
     printf("\nsigma = %g\n", sigma);
-    for (k = 0; k < NTOP; k++) {
-        r = pnn(x + (size_t)test_idx[k] * NF, sum);
-        printf("%-18s -> %s\n", label.name[top[k]], label.name[r]);
-    }
+    research("training examples", train_idx);
+    research("test examples", test_idx);
     return 0;
 }
