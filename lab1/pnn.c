@@ -6,6 +6,7 @@
 #define NF 41          /* number of features */
 #define MAXREC 500000  /* max number of records */
 #define MAXSYM 100     /* max number of different strings in one field */
+#define NTOP 10        /* number of classes taken for the test */
 
 /* dictionary: string -> index of its first appearance */
 typedef struct {
@@ -16,6 +17,9 @@ typedef struct {
 double *x;        /* features, MAXREC x NF */
 int *cls;         /* class of each record */
 int nrec;
+char *is_test;    /* 1 if the record is in the test set */
+int top[NTOP];    /* the most numerous classes */
+int test_idx[NTOP];
 
 Dict proto, serv, flag, label;
 
@@ -90,6 +94,50 @@ void normalize(void)
         }
 }
 
+/* random index 0..n-1, RAND_MAX may be only 32767 */
+int rnd(int n)
+{
+    return (int)(((long long)rand() * (RAND_MAX + 1LL) + rand()) % n);
+}
+
+/* random record of class c that is not in the test set */
+int rnd_record(int c)
+{
+    int i;
+    do
+        i = rnd(nrec);
+    while (cls[i] != c || is_test[i]);
+    return i;
+}
+
+/* test set: one random record from each of the NTOP most numerous classes */
+void split(void)
+{
+    int cnt[MAXSYM] = {0}, used[MAXSYM] = {0};
+    int i, k, c;
+
+    for (i = 0; i < nrec; i++)
+        cnt[cls[i]]++;
+    for (k = 0; k < NTOP; k++) {
+        top[k] = -1;
+        for (c = 0; c < label.n; c++)
+            if (!used[c] && (top[k] < 0 || cnt[c] > cnt[top[k]]))
+                top[k] = c;
+        used[top[k]] = 1;
+    }
+    is_test = calloc(nrec, 1);
+    for (k = 0; k < NTOP; k++) {
+        test_idx[k] = rnd_record(top[k]);
+        is_test[test_idx[k]] = 1;
+    }
+    printf("\n%-3s %-18s %8s %8s\n", "N", "class", "records", "test rec");
+    for (k = 0; k < NTOP; k++)
+        printf("%-3d %-18s %8d %8d\n", k + 1, label.name[top[k]],
+               cnt[top[k]], test_idx[k]);
+    printf("training set: %d records, test set: %d records\n",
+           nrec - NTOP, NTOP);
+}
+
 int main(int argc, char **argv)
 {
     const char *fname = "data/kddcup.data_10_percent";
@@ -101,9 +149,7 @@ int main(int argc, char **argv)
     printf("protocols: %d, services: %d, flags: %d, classes: %d\n",
            proto.n, serv.n, flag.n, label.n);
     normalize();
-    printf("first record after normalization:\n");
-    for (int j = 0; j < NF; j++)
-        printf("%.3f%c", x[j], j % 10 == 9 ? '\n' : ' ');
-    printf("\n");
+    srand(1);
+    split();
     return 0;
 }
