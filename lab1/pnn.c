@@ -69,6 +69,27 @@ void read_data(const char *fname)
     fclose(f);
 }
 
+/* min-max normalization of each feature into [0,1] */
+void normalize(void)
+{
+    double mn[NF], mx[NF];
+    int i, j;
+
+    for (j = 0; j < NF; j++)
+        mn[j] = mx[j] = x[j];
+    for (i = 1; i < nrec; i++)
+        for (j = 0; j < NF; j++) {
+            double v = x[(size_t)i * NF + j];
+            if (v < mn[j]) mn[j] = v;
+            if (v > mx[j]) mx[j] = v;
+        }
+    for (i = 0; i < nrec; i++)
+        for (j = 0; j < NF; j++) {
+            double *v = &x[(size_t)i * NF + j];
+            *v = mx[j] > mn[j] ? (*v - mn[j]) / (mx[j] - mn[j]) : 0;
+        }
+}
+
 int main(int argc, char **argv)
 {
     const char *fname = "data/kddcup.data_10_percent";
@@ -79,5 +100,10 @@ int main(int argc, char **argv)
     printf("records: %d\n", nrec);
     printf("protocols: %d, services: %d, flags: %d, classes: %d\n",
            proto.n, serv.n, flag.n, label.n);
+    normalize();
+    printf("first record after normalization:\n");
+    for (int j = 0; j < NF; j++)
+        printf("%.3f%c", x[j], j % 10 == 9 ? '\n' : ' ');
+    printf("\n");
     return 0;
 }
