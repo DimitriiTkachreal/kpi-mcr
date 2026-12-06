@@ -275,15 +275,44 @@ void plot_template(const char *fname, const double *x, int n, double ystep, int 
     chart_close(f);
 }
 
+/*
+ * Model of a gradual cyberattack: distribution P_i(t1) over the quanta
+ * at time t1, drawn as horizontal bars from the line t = t1.
+ */
+void plot_distribution(const char *fname, int t1, int tstep)
+{
+    double scale = ntrain / 4.0;   /* bar length for probability 1, in time units */
+    FILE *f = chart_open(fname, ntrain, N, 1, tstep);
+    int i;
+
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"blue\" stroke-width=\"1.5\"/>\n",
+            px(0), py(N - 0.5), px(ntrain), py(N - 0.5));
+    fprintf(f, "<text x=\"%.1f\" y=\"%.1f\" fill=\"blue\">Xmax</text>\n", px(0) + 5, py(N - 0.5) - 4);
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\"/>\n",
+            px(t1), py(0), px(t1), py(N));
+    fprintf(f, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\">t1=%d</text>\n", px(t1), H - 22, t1);
+    for (i = 1; i <= N; i++)
+        if (P[t1][i] > 0)
+            fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\" stroke-width=\"3\"/>\n",
+                    px(t1), py(i), px(t1 + P[t1][i] * scale), py(i));
+    fprintf(f, "<polyline fill=\"none\" stroke=\"green\" points=\"");
+    for (i = 1; i <= N; i++)
+        fprintf(f, "%.1f,%.1f ", px(t1 + P[t1][i] * scale), py(i));
+    fprintf(f, "\"/>\n");
+    chart_close(f);
+}
+
 int main(int argc, char **argv)
 {
     const char *ftrain = "data/train.txt", *ftest = "data/test.txt";
     double mean, max;
+    int t1, i;
 
     if (argc > 1)
         N = atoi(argv[1]);
     if (argc > 2)
         step = atoi(argv[2]);
+    t1 = argc > 3 ? atoi(argv[3]) : -1;
     ntrain = read_series(ftrain, train);
     ntest = read_series(ftest, test);
     quantize();
@@ -297,5 +326,13 @@ int main(int argc, char **argv)
     make_dir("out");
     plot_levels("out/levels.svg", (int)nice_step(ntrain));
     plot_template("out/template.svg", train, ntrain, nice_step(xmax), (int)nice_step(ntrain));
+
+    if (t1 < 0 || t1 >= ntrain)
+        t1 = ntrain / 2;
+    printf("\ndistribution at t1 = %d, real quantum %d, template M = %.3f\n", t1, lev_train[t1], M[t1]);
+    for (i = 1; i <= N; i++)
+        if (P[t1][i] > 0)
+            printf("P%d(t1) = %.4f\n", i, P[t1][i]);
+    plot_distribution("out/distribution.svg", t1, (int)nice_step(ntrain));
     return 0;
 }
