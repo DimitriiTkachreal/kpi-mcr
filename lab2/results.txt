@@ -1,0 +1,43 @@
+N   dt,min  width  train|K-M|  test|K-M|  above (normal days)  above (13 July)
+ 10   10    162.7      99.7     144.1       0 of  864    58 of 144 (40%)
+ 10   30    460.9     266.3     420.4       0 of  288    21 of  48 (44%)
+ 10   60    892.7     500.8     851.3       0 of  144    13 of  24 (54%)
+ 20   10     77.1      99.0     142.4       0 of  864    69 of 144 (48%)
+ 20   30    218.3     262.5     409.3       0 of  288    26 of  48 (54%)
+ 20   60    422.8     496.4     806.6       0 of  144    14 of  24 (58%)
+ 40   10     37.5      99.1     143.0       1 of  864    76 of 144 (53%)
+ 40   30    106.4     261.8     415.2       0 of  288    27 of  48 (56%)
+ 40   60    206.0     496.1     810.0       0 of  144    15 of  24 (62%)
+ 80   10     18.5      99.0     143.0       1 of  864    77 of 144 (53%)
+ 80   30     52.5     261.3     413.3       0 of  288    26 of  48 (54%)
+ 80   60    101.7     497.4     816.1       0 of  144    15 of  24 (62%)
+
+main template:
+ 20   10     77.1      99.0     142.4       0 of  864    69 of 144 (48%)
+
+training days: 10, time steps: 144, dt = 10 min
+N = 20, Kmax = 1464, level width 77.0526
+max |sum P_i(t) - 1| = 4.44e-16
+train day  5: above template   0 of 144, mean |K - M| 113.7
+train day  6: above template   0 of 144, mean |K - M| 135.8
+train day  7: above template   0 of 144, mean |K - M| 108.1
+train day 10: above template   0 of 144, mean |K - M| 85.7
+train day 11: above template   0 of 144, mean |K - M| 61.6
+train day 12: above template   0 of 144, mean |K - M| 101.2
+train day 14: above template   0 of 144, mean |K - M| 88.1
+train day 17: above template   0 of 144, mean |K - M| 74.8
+train day 18: above template   0 of 144, mean |K - M| 135.9
+train day 19: above template   0 of 144, mean |K - M| 85.2
+test  day 20: above template   0 of 144, mean |K - M| 121.7
+test  day 21: above template   0 of 144, mean |K - M| 144.1
+test  day 24: above template   0 of 144, mean |K - M| 129.6
+test  day 25: above template   0 of 144, mean |K - M| 141.7
+test  day 26: above template   0 of 144, mean |K - M| 165.4
+test  day 27: above template   0 of 144, mean |K - M| 151.9
+test  day 13: above template  69 of 144, mean |K - M| 406.2
+
+t1 = 72 (12:00), M(t1) = 11.70
+P10(t1) = 0.40
+P12(t1) = 0.30
+P13(t1) = 0.10
+P14(t1) = 0.20
