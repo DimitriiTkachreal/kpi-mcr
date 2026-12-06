@@ -333,20 +333,62 @@ void plot_distribution(const char *fname, int t1)
     chart_close(f);
 }
 
-int main(int argc, char **argv)
+/*
+ * Verification for n levels and time step s: mean |K - M| on the training days
+ * and on the normal test days, points above the template on the normal
+ * test days and on the last test day (13 July).
+ */
+void research(int n, int s)
 {
-    double dev;
-    int r, k, out;
+    double dev, dtr = 0, dts = 0;
+    int r, k, above = 0, last;
 
-    if (argc > 1)
-        N = atoi(argv[1]);
-    if (argc > 2)
-        step = atoi(argv[2]);
-    read_data("data/requests.txt");
+    N = n;
+    step = s;
     prepare();
     build_template();
-    printf("training days: %d, time steps: %d, dt = %d min\n", R, T, step * 10);
+    for (r = 0; r < R; r++) {
+        check_day(train_days[r], &dev);
+        dtr += dev / R;
+    }
+    for (k = 0; k < NTEST - 1; k++) {
+        above += check_day(test_days[k], &dev);
+        dts += dev / (NTEST - 1);
+    }
+    last = check_day(test_days[NTEST - 1], &dev);
+    printf("%3d %4d %8.1f %9.1f %9.1f %7d of %4d %5d of %3d (%.0f%%)\n", N, step * 10, w, dtr, dts,
+           above, (NTEST - 1) * T, last, T, 100.0 * last / T);
+}
+
+int main(int argc, char **argv)
+{
+    int nlist[] = {10, 20, 40, 80}, slist[] = {1, 3, 6};
+    double dev, sum, err = 0;
+    int n0 = 20, s0 = 1, r, k, i, t, out, t1;
+
+    if (argc > 1)
+        n0 = atoi(argv[1]);
+    if (argc > 2)
+        s0 = atoi(argv[2]);
+    read_data("data/requests.txt");
+
+    printf("N   dt,min  width  train|K-M|  test|K-M|  above (normal days)  above (13 July)\n");
+    for (i = 0; i < 4; i++)
+        for (k = 0; k < 3; k++)
+            research(nlist[i], slist[k]);
+
+    printf("\nmain template:\n");
+    research(n0, s0);
+    printf("\ntraining days: %d, time steps: %d, dt = %d min\n", R, T, step * 10);
     printf("N = %d, Kmax = %g, level width %g\n", N, Kmax, w);
+    for (t = 0; t < T; t++) {
+        sum = 0;
+        for (i = 1; i <= N; i++)
+            sum += P[t][i];
+        if (fabs(sum - 1) > err)
+            err = fabs(sum - 1);
+    }
+    printf("max |sum P_i(t) - 1| = %.2e\n", err);
     for (r = 0; r < R; r++) {
         out = check_day(train_days[r], &dev);
         printf("train day %2d: above template %3d of %d, mean |K - M| %.1f\n", train_days[r], out, T, dev);
@@ -356,10 +398,16 @@ int main(int argc, char **argv)
         printf("test  day %2d: above template %3d of %d, mean |K - M| %.1f\n", test_days[k], out, T, dev);
     }
 
+    t1 = T / 2;
+    printf("\nt1 = %d (%02d:%02d), M(t1) = %.2f\n", t1, t1 * step * 10 / 60, t1 * step * 10 % 60, M[t1]);
+    for (i = 1; i <= N; i++)
+        if (P[t1][i] > 1e-9)
+            printf("P%d(t1) = %.2f\n", i, P[t1][i]);
+
     make_dir("out");
     plot_template("out/template.svg");
     plot_levels("out/levels.svg");
-    plot_distribution("out/distribution.svg", T / 2);
+    plot_distribution("out/distribution.svg", t1);
     for (k = 0; k < NTEST; k++) {
         char fname[64];
         sprintf(fname, "out/day%d.svg", test_days[k]);
