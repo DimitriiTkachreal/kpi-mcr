@@ -3,6 +3,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#ifdef _WIN32
+#include <direct.h>
+#define make_dir(d) _mkdir(d)
+#else
+#include <sys/stat.h>
+#define make_dir(d) mkdir(d, 0755)
+#endif
 
 #define MAXT 2000   /* max length of a series */
 #define MAXN 100    /* max number of quanta */
@@ -157,6 +164,117 @@ void deviation(const int *lev, int n, double *mean, double *max)
     }
 }
 
+/* ---------- SVG charts ---------- */
+
+#define W 900   /* chart size, pixels */
+#define H 360
+#define ML 60   /* left and bottom margins */
+#define MB 30
+
+double ch_tmax, ch_ymax;   /* chart ranges: time 0..ch_tmax, value 0..ch_ymax */
+
+double px(double t) { return ML + t / ch_tmax * (W - ML - 10); }
+double py(double v) { return H - MB - v / ch_ymax * (H - MB - 10); }
+
+/* open a chart: axes, dashed grid every ystep, time labels every tstep */
+FILE *chart_open(const char *fname, double tmax, double ymax, double ystep, int tstep)
+{
+    FILE *f = fopen(fname, "w");
+    double v;
+    int t;
+
+    if (f == NULL) {
+        printf("cannot create %s\n", fname);
+        exit(1);
+    }
+    ch_tmax = tmax;
+    ch_ymax = ymax;
+    fprintf(f, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" "
+               "font-family=\"Arial\" font-size=\"12\">\n", W, H);
+    fprintf(f, "<rect width=\"%d\" height=\"%d\" fill=\"white\"/>\n", W, H);
+    for (v = ystep; v <= ymax + 1e-9; v += ystep) {
+        fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\" "
+                   "stroke-width=\"0.5\" stroke-dasharray=\"4,4\"/>\n", px(0), py(v), px(tmax), py(v));
+        fprintf(f, "<text x=\"%d\" y=\"%.1f\" text-anchor=\"end\">%g</text>\n", ML - 5, py(v) + 4, v);
+    }
+    for (t = 0; t <= tmax; t += tstep)
+        fprintf(f, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\">%d</text>\n", px(t), H - 10, t);
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\"/>\n",
+            px(0), py(0), px(tmax), py(0));
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\"/>\n",
+            px(0), py(0), px(0), py(ymax));
+    return f;
+}
+
+void chart_line(FILE *f, const double *y, int n, const char *color)
+{
+    int t;
+
+    fprintf(f, "<polyline fill=\"none\" stroke=\"%s\" stroke-width=\"1.2\" points=\"", color);
+    for (t = 0; t < n; t++)
+        fprintf(f, "%.1f,%.1f ", px(t), py(y[t]));
+    fprintf(f, "\"/>\n");
+}
+
+void chart_close(FILE *f)
+{
+    fprintf(f, "</svg>\n");
+    fclose(f);
+}
+
+/* value of the parameter in the middle of quantum q (q may be fractional) */
+/* round step of grid lines for the range 0..range */
+double nice_step(double range)
+{
+    double s = pow(10, floor(log10(range / 5)));
+
+    if (range / s > 20)
+        s *= 5;
+    else if (range / s > 10)
+        s *= 2;
+    return s;
+}
+
+double value_of(double q)
+{
+    return (q - 0.5) * xmax / (N - 1);
+}
+
+/* quantum of every point of the training series */
+void plot_levels(const char *fname, int tstep)
+{
+    FILE *f = chart_open(fname, ntrain, N, 1, tstep);
+    int t;
+
+    for (t = 0; t < ntrain; t++)
+        fprintf(f, "<rect x=\"%.1f\" y=\"%.1f\" width=\"2\" height=\"4\"/>\n",
+                px(t) - 1, py(lev_train[t]) - 2);
+    chart_close(f);
+}
+
+/* real series (green) and the template (red) in units of the parameter */
+void plot_template(const char *fname, const double *x, int n, double ystep, int tstep)
+{
+    static double v[MAXT];
+    double ymax = xmax;
+    FILE *f;
+    int t;
+
+    for (t = 0; t < n; t++)
+        if (x[t] > ymax)
+            ymax = x[t];
+    ymax = ceil(ymax / ystep) * ystep;
+    f = chart_open(fname, ntrain, ymax, ystep, tstep);
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"blue\"/>\n",
+            px(0), py(xmax), px(ntrain), py(xmax));
+    fprintf(f, "<text x=\"%.1f\" y=\"%.1f\" fill=\"blue\">xmax</text>\n", px(0) + 5, py(xmax) - 4);
+    chart_line(f, x, n < ntrain ? n : ntrain, "green");
+    for (t = 0; t < ntrain; t++)
+        v[t] = value_of(M[t]);
+    chart_line(f, v, ntrain, "red");
+    chart_close(f);
+}
+
 int main(int argc, char **argv)
 {
     const char *ftrain = "data/train.txt", *ftest = "data/test.txt";
@@ -176,5 +294,8 @@ int main(int argc, char **argv)
     printf("segments of growth and decline: %d\n", nseg);
     deviation(lev_train, ntrain, &mean, &max);
     printf("training series: mean deviation %.3f, max %.3f quanta\n", mean, max);
+    make_dir("out");
+    plot_levels("out/levels.svg", (int)nice_step(ntrain));
+    plot_template("out/template.svg", train, ntrain, nice_step(xmax), (int)nice_step(ntrain));
     return 0;
 }
