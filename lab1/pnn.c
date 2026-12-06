@@ -1,0 +1,83 @@
+/* PNN recognition of network attacks, KDD Cup 1999 (10% data set) */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define NF 41          /* number of features */
+#define MAXREC 500000  /* max number of records */
+#define MAXSYM 100     /* max number of different strings in one field */
+
+/* dictionary: string -> index of its first appearance */
+typedef struct {
+    char name[MAXSYM][32];
+    int n;
+} Dict;
+
+double *x;        /* features, MAXREC x NF */
+int *cls;         /* class of each record */
+int nrec;
+
+Dict proto, serv, flag, label;
+
+int dict_code(Dict *d, const char *s)
+{
+    int i;
+    for (i = 0; i < d->n; i++)
+        if (strcmp(d->name[i], s) == 0)
+            return i;
+    if (d->n == MAXSYM) {
+        printf("too many different values: %s\n", s);
+        exit(1);
+    }
+    strcpy(d->name[d->n], s);
+    return d->n++;
+}
+
+void read_data(const char *fname)
+{
+    FILE *f = fopen(fname, "r");
+    char line[1024], *tok;
+    int j;
+
+    if (f == NULL) {
+        printf("cannot open %s\n", fname);
+        exit(1);
+    }
+    x = malloc(sizeof(double) * MAXREC * NF);
+    cls = malloc(sizeof(int) * MAXREC);
+    nrec = 0;
+    while (fgets(line, sizeof(line), f) != NULL && nrec < MAXREC) {
+        double *r = x + (size_t)nrec * NF;
+        tok = strtok(line, ",");
+        for (j = 0; j < NF && tok != NULL; j++) {
+            if (j == 1)
+                r[j] = dict_code(&proto, tok);
+            else if (j == 2)
+                r[j] = dict_code(&serv, tok);
+            else if (j == 3)
+                r[j] = dict_code(&flag, tok);
+            else
+                r[j] = atof(tok);
+            tok = strtok(NULL, ",");
+        }
+        if (tok == NULL)
+            continue;
+        tok[strcspn(tok, ".\r\n")] = 0;   /* "normal.\n" -> "normal" */
+        cls[nrec] = dict_code(&label, tok);
+        nrec++;
+    }
+    fclose(f);
+}
+
+int main(int argc, char **argv)
+{
+    const char *fname = "data/kddcup.data_10_percent";
+
+    if (argc > 1)
+        fname = argv[1];
+    read_data(fname);
+    printf("records: %d\n", nrec);
+    printf("protocols: %d, services: %d, flags: %d, classes: %d\n",
+           proto.n, serv.n, flag.n, label.n);
+    return 0;
+}
