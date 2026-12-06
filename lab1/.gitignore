@@ -1,0 +1,4 @@
+*.exe
+*.o
+pnn
+data/kddcup.data_10_percent
