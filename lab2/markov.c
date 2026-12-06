@@ -302,34 +302,59 @@ void plot_distribution(const char *fname, int t1, int tstep)
     chart_close(f);
 }
 
+/*
+ * Verification: build the template with n quanta, compare it with the training
+ * and the test series. Deviations are in units of the parameter.
+ */
+void research(int n)
+{
+    double w, mtr, xtr, mts, xts;
+    char fname[64];
+    int t, above = 0;
+
+    N = n;
+    quantize();
+    segments();
+    build_template();
+    w = xmax / (N - 1);
+    deviation(lev_train, ntrain, &mtr, &xtr);
+    deviation(lev_test, ntest, &mts, &xts);
+    for (t = 0; t < ntest; t++)
+        if (lev_test[t] == N)
+            above++;
+    printf("%-4d %8d %8.2f %8.2f %10.2f %8.2f %10d\n", N, nseg, mtr * w, xtr * w, mts * w, xts * w, above);
+    sprintf(fname, "out/template_N%d.svg", N);
+    plot_template(fname, train, ntrain, nice_step(xmax), (int)nice_step(ntrain));
+    sprintf(fname, "out/test_N%d.svg", N);
+    plot_template(fname, test, ntest, nice_step(xmax), (int)nice_step(ntrain));
+}
+
 int main(int argc, char **argv)
 {
     const char *ftrain = "data/train.txt", *ftest = "data/test.txt";
-    double mean, max;
-    int t1, i;
+    int nlist[] = {10, 20, 40, 80};
+    int n0, t1, i, k;
 
-    if (argc > 1)
-        N = atoi(argv[1]);
+    n0 = argc > 1 ? atoi(argv[1]) : 20;
     if (argc > 2)
         step = atoi(argv[2]);
     t1 = argc > 3 ? atoi(argv[3]) : -1;
     ntrain = read_series(ftrain, train);
     ntest = read_series(ftest, test);
-    quantize();
     printf("training points: %d, test points: %d, step %d\n", ntrain, ntest, step);
-    printf("N = %d, xmax = %g, quantum width %g\n", N, xmax, xmax / (N - 1));
-    segments();
-    build_template();
-    printf("segments of growth and decline: %d\n", nseg);
-    deviation(lev_train, ntrain, &mean, &max);
-    printf("training series: mean deviation %.3f, max %.3f quanta\n", mean, max);
     make_dir("out");
+
+    printf("\nN    segments  train: mean      max  test: mean      max  above xmax\n");
+    for (k = 0; k < 4; k++)
+        if (nlist[k] != n0)
+            research(nlist[k]);
+    research(n0);   /* the main template is built last */
+    printf("\nN = %d, xmax = %g, quantum width %g\n", N, xmax, xmax / (N - 1));
     plot_levels("out/levels.svg", (int)nice_step(ntrain));
-    plot_template("out/template.svg", train, ntrain, nice_step(xmax), (int)nice_step(ntrain));
 
     if (t1 < 0 || t1 >= ntrain)
         t1 = ntrain / 2;
-    printf("\ndistribution at t1 = %d, real quantum %d, template M = %.3f\n", t1, lev_train[t1], M[t1]);
+    printf("distribution at t1 = %d, real quantum %d, template M = %.3f\n", t1, lev_train[t1], M[t1]);
     for (i = 1; i <= N; i++)
         if (P[t1][i] > 0)
             printf("P%d(t1) = %.4f\n", i, P[t1][i]);
