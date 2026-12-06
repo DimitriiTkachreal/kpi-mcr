@@ -1,0 +1,34 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "unpack data",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile", "-Command",
+                "if (-not (Test-Path data/kddcup.data_10_percent)) { $in = [IO.File]::OpenRead('data/kddcup.data_10_percent.gz'); $gz = New-Object IO.Compression.GZipStream($in, [IO.Compression.CompressionMode]::Decompress); $out = [IO.File]::Create('data/kddcup.data_10_percent'); $gz.CopyTo($out); $out.Close(); $gz.Close() }"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "build",
+            "type": "process",
+            "command": "C:/msys64/mingw64/bin/gcc.exe",
+            "args": ["-O2", "-Wall", "-fopenmp", "pnn.c", "-o", "pnn.exe", "-lm"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$gcc",
+            "group": { "kind": "build", "isDefault": true }
+        },
+        {
+            "label": "run",
+            "type": "process",
+            "command": "${workspaceFolder}/pnn.exe",
+            "options": { "cwd": "${workspaceFolder}" },
+            "dependsOn": ["unpack data", "build"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        }
+    ]
+}

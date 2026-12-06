@@ -33,6 +33,12 @@ by a probabilistic neural network (PNN), written in C.
 | `data/kddcup.data_10_percent.gz` | KDD Cup 1999, 10% data set |
 | `results.txt` | output of the program |
 
+## Quick start in VS Code
+
+Open the folder in VS Code and run the task **run** (Terminal - Run Task - run).
+It unpacks the data if it is not unpacked yet, builds the program and runs it.
+**Ctrl+Shift+B** only builds. The tasks expect gcc in `C:\msys64\mingw64\bin`.
+
 ## Build
 
 gcc with OpenMP, e.g. MSYS2 MinGW-w64 (`pacman -S mingw-w64-x86_64-gcc`):
