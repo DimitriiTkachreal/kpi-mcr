@@ -149,13 +149,16 @@ void split(void)
  */
 int pnn(const double *in, double *sum)
 {
-    int i, j, c, best = 0;
+    int i, c, best = 0, nc = label.n;
 
-    for (c = 0; c < label.n; c++)
+    for (c = 0; c < nc; c++)
         sum[c] = 0;
+    /* pattern layer neurons are independent, so they are split between threads */
+    #pragma omp parallel for reduction(+:sum[:nc])
     for (i = 0; i < nrec; i++) {
         const double *w = x + (size_t)i * NF;
         double d = 0;
+        int j;
         if (is_test[i])
             continue;
         for (j = 0; j < NF; j++)
@@ -172,7 +175,7 @@ int pnn(const double *in, double *sum)
  * Feed the given records to the PNN and print a table:
  * recognized class, error e = 1 - y_true / sum_c y_c and time per example.
  */
-void research(const char *title, const int *idx)
+double research(const char *title, const int *idx)
 {
     double sum[MAXSYM], t, e, total, avg_e = 0, avg_t = 0;
     int k, c, r, ok = 0;
@@ -197,13 +200,16 @@ void research(const char *title, const int *idx)
     }
     printf("recognized %d of %d, average error %.4f, average time %.2f ms\n",
            ok, NTOP, avg_e, avg_t);
+    return avg_t;
 }
 
 int main(int argc, char **argv)
 {
     const char *fname = "data/kddcup.data_10_percent";
     int train_idx[NTOP];
-    int k;
+    int k, nt = omp_get_num_procs();
+    double t1, tn;
+    char title[64];
 
     if (argc > 1)
         fname = argv[1];
@@ -219,7 +225,13 @@ int main(int argc, char **argv)
     for (k = 0; k < NTOP; k++)
         train_idx[k] = rnd_record(top[k]);
     printf("\nsigma = %g\n", sigma);
-    research("training examples", train_idx);
-    research("test examples", test_idx);
+    omp_set_num_threads(1);
+    research("training examples, 1 thread", train_idx);
+    t1 = research("test examples, 1 thread", test_idx);
+
+    omp_set_num_threads(nt);
+    sprintf(title, "test examples, %d threads", nt);
+    tn = research(title, test_idx);
+    printf("\nspeedup with %d threads: %.2f\n", nt, t1 / tn);
     return 0;
 }
