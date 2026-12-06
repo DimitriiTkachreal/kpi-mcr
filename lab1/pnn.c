@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #define NF 41          /* number of features */
 #define MAXREC 500000  /* max number of records */
@@ -22,6 +23,7 @@ int top[NTOP];    /* the most numerous classes */
 int test_idx[NTOP];
 
 Dict proto, serv, flag, label;
+double sigma = 0.05;   /* smoothing parameter */
 
 int dict_code(Dict *d, const char *s)
 {
@@ -138,12 +140,44 @@ void split(void)
            nrec - NTOP, NTOP);
 }
 
+/*
+ * PNN. Pattern layer: one neuron per training record, its weights w are
+ * the normalized record, y_j = exp(-sum_i (x_i - w_ij)^2 / sigma^2).
+ * Summation layer: y_c = sum of y_j of the records of class c.
+ * Output: the class with the largest y_c.
+ */
+int pnn(const double *in, double *sum)
+{
+    int i, j, c, best = 0;
+
+    for (c = 0; c < label.n; c++)
+        sum[c] = 0;
+    for (i = 0; i < nrec; i++) {
+        const double *w = x + (size_t)i * NF;
+        double d = 0;
+        if (is_test[i])
+            continue;
+        for (j = 0; j < NF; j++)
+            d += (in[j] - w[j]) * (in[j] - w[j]);
+        sum[cls[i]] += exp(-d / (sigma * sigma));
+    }
+    for (c = 1; c < label.n; c++)
+        if (sum[c] > sum[best])
+            best = c;
+    return best;
+}
+
 int main(int argc, char **argv)
 {
     const char *fname = "data/kddcup.data_10_percent";
 
+    double sum[MAXSYM];
+    int k, r;
+
     if (argc > 1)
         fname = argv[1];
+    if (argc > 2)
+        sigma = atof(argv[2]);
     read_data(fname);
     printf("records: %d\n", nrec);
     printf("protocols: %d, services: %d, flags: %d, classes: %d\n",
@@ -151,5 +185,10 @@ int main(int argc, char **argv)
     normalize();
     srand(1);
     split();
+    printf("\nsigma = %g\n", sigma);
+    for (k = 0; k < NTOP; k++) {
+        r = pnn(x + (size_t)test_idx[k] * NF, sum);
+        printf("%-18s -> %s\n", label.name[top[k]], label.name[r]);
+    }
     return 0;
 }
