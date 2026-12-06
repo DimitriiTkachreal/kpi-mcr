@@ -168,6 +168,171 @@ int check_day(int d, double *dev)
     return out;
 }
 
+/* ---------- SVG charts ---------- */
+
+#define W 900   /* chart size, pixels */
+#define H 380
+#define ML 60   /* left and bottom margins */
+#define MB 30
+
+double ch_ymax;   /* value axis 0..ch_ymax, time axis 0..T */
+
+double px(double t) { return ML + t / T * (W - ML - 10); }
+double py(double v) { return H - MB - v / ch_ymax * (H - MB - 10); }
+
+/* round step of grid lines for the range 0..range */
+double nice_step(double range)
+{
+    double s = pow(10, floor(log10(range / 5)));
+
+    if (range / s > 20)
+        s *= 5;
+    else if (range / s > 10)
+        s *= 2;
+    return s;
+}
+
+/* open a chart: axes, dashed grid every ystep, time labels in hours */
+FILE *chart_open(const char *fname, double ymax, double ystep)
+{
+    FILE *f = fopen(fname, "w");
+    double v;
+    int h;
+
+    if (f == NULL) {
+        printf("cannot create %s\n", fname);
+        exit(1);
+    }
+    ch_ymax = ymax;
+    fprintf(f, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" "
+               "font-family=\"Arial\" font-size=\"12\">\n", W, H);
+    fprintf(f, "<rect width=\"%d\" height=\"%d\" fill=\"white\"/>\n", W, H);
+    for (v = ystep; v <= ymax + 1e-9; v += ystep) {
+        fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\" "
+                   "stroke-width=\"0.5\" stroke-dasharray=\"4,4\"/>\n", px(0), py(v), px(T), py(v));
+        fprintf(f, "<text x=\"%d\" y=\"%.1f\" text-anchor=\"end\">%g</text>\n", ML - 5, py(v) + 4, v);
+    }
+    for (h = 0; h <= 24; h += 2)
+        fprintf(f, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\">%d</text>\n",
+                px(h * 6.0 / step), H - 10, h);
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\"/>\n",
+            px(0), py(0), px(T), py(0));
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\"/>\n",
+            px(0), py(0), px(0), py(ymax));
+    return f;
+}
+
+void chart_line(FILE *f, const double *y, const char *color, double width)
+{
+    int t;
+
+    fprintf(f, "<polyline fill=\"none\" stroke=\"%s\" stroke-width=\"%g\" points=\"", color, width);
+    for (t = 0; t < T; t++)
+        fprintf(f, "%.1f,%.1f ", px(t), py(y[t]));
+    fprintf(f, "\"/>\n");
+}
+
+void chart_close(FILE *f)
+{
+    fprintf(f, "</svg>\n");
+    fclose(f);
+}
+
+/* template band: upper and lower bounds of the levels with P > 0 (green), M (red) */
+void draw_template(FILE *f)
+{
+    double up[NBIN], down[NBIN], m[NBIN];
+    int t;
+
+    for (t = 0; t < T; t++) {
+        up[t] = hi[t] * w;
+        down[t] = (lo[t] - 1) * w;
+        m[t] = value_of(M[t]);
+    }
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"blue\"/>\n",
+            px(0), py(Kmax), px(T), py(Kmax));
+    fprintf(f, "<text x=\"%.1f\" y=\"%.1f\" fill=\"blue\">Kmax</text>\n", px(0) + 5, py(Kmax) - 4);
+    chart_line(f, up, "green", 1.5);
+    chart_line(f, down, "green", 1.5);
+    chart_line(f, m, "red", 1.5);
+}
+
+/* K(t) of the training days (grey) and the template */
+void plot_template(const char *fname)
+{
+    double ymax = ceil(Kmax / nice_step(Kmax)) * nice_step(Kmax);
+    FILE *f = chart_open(fname, ymax, nice_step(Kmax));
+    int r;
+
+    for (r = 0; r < R; r++)
+        chart_line(f, K[train_days[r]], "grey", 0.7);
+    draw_template(f);
+    chart_close(f);
+}
+
+/* K(t) of day d (black), points above the template marked by red crosses */
+void plot_day(const char *fname, int d)
+{
+    double ymax = Kmax, ystep;
+    FILE *f;
+    int t;
+
+    for (t = 0; t < T; t++)
+        if (K[d][t] > ymax)
+            ymax = K[d][t];
+    ystep = nice_step(ymax);
+    f = chart_open(fname, ceil(ymax / ystep) * ystep, ystep);
+    draw_template(f);
+    chart_line(f, K[d], "black", 1);
+    for (t = 0; t < T; t++)
+        if (L[d][t] > hi[t])
+            fprintf(f, "<path d=\"M%.1f %.1fl6 6m-6 0l6 -6\" stroke=\"red\" stroke-width=\"1.5\"/>\n",
+                    px(t) - 3, py(K[d][t]) - 3);
+    chart_close(f);
+}
+
+/* probabilities P_i(t) of all levels: the darker the mark, the larger P */
+void plot_levels(const char *fname)
+{
+    FILE *f = chart_open(fname, N, 1);
+    int t, i;
+
+    for (t = 0; t < T; t++)
+        for (i = 1; i <= N; i++)
+            if (P[t][i] > 1e-9)
+                fprintf(f, "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" "
+                           "fill=\"black\" fill-opacity=\"%.2f\"/>\n",
+                        px(t), py(i), px(1) - px(0), py(i - 1) - py(i), 0.15 + 0.85 * P[t][i]);
+    chart_close(f);
+}
+
+/*
+ * Distribution P_i(t1) over the levels at time t1,
+ * horizontal bars from the line t = t1, level N is above Kmax.
+ */
+void plot_distribution(const char *fname, int t1)
+{
+    double scale = T / 4.0;   /* bar length for P = 1, in time steps */
+    FILE *f = chart_open(fname, N, 1);
+    int i;
+
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"blue\" stroke-width=\"1.5\"/>\n",
+            px(0), py(N - 1), px(T), py(N - 1));
+    fprintf(f, "<text x=\"%.1f\" y=\"%.1f\" fill=\"blue\">Kmax</text>\n", px(0) + 5, py(N - 1) - 4);
+    fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\"/>\n",
+            px(t1), py(0), px(t1), py(N));
+    fprintf(f, "<text x=\"%.1f\" y=\"%d\" text-anchor=\"middle\">t1</text>\n", px(t1), H - 22);
+    for (i = 1; i <= N; i++)
+        if (P[t1][i] > 1e-9)
+            fprintf(f, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"black\" stroke-width=\"3\"/>\n",
+                    px(t1), py(i - 0.5), px(t1 + P[t1][i] * scale), py(i - 0.5));
+    fprintf(f, "<polyline fill=\"none\" stroke=\"green\" points=\"");
+    for (i = 1; i <= N; i++)
+        fprintf(f, "%.1f,%.1f ", px(t1 + P[t1][i] * scale), py(i - 0.5));
+    fprintf(f, "\"/>\n");
+    chart_close(f);
+}
+
 int main(int argc, char **argv)
 {
     double dev;
@@ -189,6 +354,16 @@ int main(int argc, char **argv)
     for (k = 0; k < NTEST; k++) {
         out = check_day(test_days[k], &dev);
         printf("test  day %2d: above template %3d of %d, mean |K - M| %.1f\n", test_days[k], out, T, dev);
+    }
+
+    make_dir("out");
+    plot_template("out/template.svg");
+    plot_levels("out/levels.svg");
+    plot_distribution("out/distribution.svg", T / 2);
+    for (k = 0; k < NTEST; k++) {
+        char fname[64];
+        sprintf(fname, "out/day%d.svg", test_days[k]);
+        plot_day(fname, test_days[k]);
     }
     return 0;
 }
